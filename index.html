@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DriveSafe AI — Driver Drowsiness Detection System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ============ TOKENS ============ */
+:root{
+  --void:#03060d;
+  --deep:#060c1a;
+  --panel:#0a1428;
+  --panel-2:#0d1a33;
+  --line: rgba(120,170,255,0.14);
+  --cyan:#2de2ff;
+  --cyan-dim:#0891b2;
+  --blue:#3b6dff;
+  --amber:#ffb020;
+  --danger:#ff3b5c;
+  --safe:#3dffb0;
+  --text:#dfe9ff;
+  --text-dim:#8ea0c7;
+  --text-faint:#5a6b8c;
+  --glass: rgba(14,25,50,0.55);
+  --glass-border: rgba(140,190,255,0.16);
+  --radius:18px;
+  --disp:'Orbitron', sans-serif;
+  --body:'Rajdhani', sans-serif;
+  --mono:'JetBrains Mono', monospace;
+}
+html.light{
+  --void:#eef2fb;
+  --deep:#e4e9f7;
+  --panel:#ffffff;
+  --panel-2:#f3f6ff;
+  --line: rgba(30,60,140,0.12);
+  --glass: rgba(255,255,255,0.6);
+  --glass-border: rgba(30,60,140,0.14);
+  --text:#0b1530;
+  --text-dim:#3d4c72;
+  --text-faint:#7583a6;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  background:var(--void);
+  color:var(--text);
+  font-family:var(--body);
+  overflow-x:hidden;
+  transition:background .4s ease, color .4s ease;
+  font-size:17px;
+  line-height:1.6;
+}
+::selection{background:var(--cyan);color:#00131a;}
+a{color:inherit;text-decoration:none;}
+ul{list-style:none;}
+img,svg{display:block;max-width:100%;}
+button{font-family:inherit;cursor:pointer;border:none;}
+.container{max-width:1240px;margin:0 auto;padding:0 24px;}
+.eyebrow{
+  font-family:var(--mono);
+  letter-spacing:.22em;
+  text-transform:uppercase;
+  font-size:.72rem;
+  color:var(--cyan);
+  display:flex;align-items:center;gap:10px;
+  margin-bottom:16px;
+}
+.eyebrow::before{content:'';width:26px;height:1px;background:var(--cyan);box-shadow:0 0 8px var(--cyan);}
+h1,h2,h3,h4{font-family:var(--disp);letter-spacing:.01em;}
+.section-title{font-size:clamp(1.8rem,4vw,2.7rem);font-weight:700;line-height:1.15;margin-bottom:14px;}
+.section-sub{color:var(--text-dim);max-width:640px;font-size:1.05rem;margin-bottom:48px;}
+.glow-text{
+  background:linear-gradient(92deg,#fff 10%, var(--cyan) 55%, var(--blue) 90%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+section{position:relative;padding:120px 0;}
+.reveal{opacity:0;transform:translateY(36px);transition:opacity .8s cubic-bezier(.2,.7,.2,1), transform .8s cubic-bezier(.2,.7,.2,1);}
+.reveal.in{opacity:1;transform:translateY(0);}
+
+/* ============ GLASS / CARD ============ */
+.glass{
+  background:var(--glass);
+  border:1px solid var(--glass-border);
+  backdrop-filter:blur(18px) saturate(140%);
+  -webkit-backdrop-filter:blur(18px) saturate(140%);
+  border-radius:var(--radius);
+}
+
+/* ============ SCROLL PROGRESS ============ */
+#scroll-progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--cyan),var(--blue));z-index:9999;width:0%;box-shadow:0 0 12px var(--cyan);}
+
+/* ============ LOADER ============ */
+#loader{
+  position:fixed;inset:0;background:var(--void);z-index:10000;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+  transition:opacity .7s ease, visibility .7s ease;
+}
+#loader.hidden{opacity:0;visibility:hidden;pointer-events:none;}
+.loader-ring{width:84px;height:84px;border-radius:50%;border:2px solid rgba(45,226,255,.15);border-top-color:var(--cyan);animation:spin 1s linear infinite;position:relative;}
+.loader-ring::after{content:'';position:absolute;inset:14px;border-radius:50%;border:2px solid rgba(59,109,255,.2);border-bottom-color:var(--blue);animation:spin 1.6s linear infinite reverse;}
+@keyframes spin{to{transform:rotate(360deg);}}
+#loader p{font-family:var(--mono);color:var(--text-dim);letter-spacing:.2em;font-size:.75rem;text-transform:uppercase;}
+#loader .loader-bar{width:200px;height:2px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden;}
+#loader .loader-bar span{display:block;height:100%;width:0%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:load 1.8s ease forwards;}
+@keyframes load{to{width:100%;}}
+
+/* ============ NAV ============ */
+header{
+  position:fixed;top:0;left:0;right:0;z-index:900;
+  padding:16px 0;
+  transition:background .4s ease, padding .4s ease, border-color .4s ease;
+  border-bottom:1px solid transparent;
+}
+header.scrolled{background:rgba(4,9,20,.72);backdrop-filter:blur(16px);border-color:var(--line);padding:10px 0;}
+html.light header.scrolled{background:rgba(238,242,251,.8);}
+.nav-inner{display:flex;align-items:center;justify-content:space-between;}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--disp);font-weight:700;font-size:1.15rem;}
+.brand-mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--cyan),var(--blue));position:relative;box-shadow:0 0 20px rgba(45,226,255,.5);display:flex;align-items:center;justify-content:center;}
+.brand-mark::before{content:'';width:12px;height:12px;border-radius:50%;background:var(--void);}
+.brand-mark::after{content:'';position:absolute;width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan);animation:blink-dot 3s ease-in-out infinite;}
+@keyframes blink-dot{0%,88%,100%{transform:scaleY(1);}90%,94%{transform:scaleY(.15);}}
+.nav-links{display:flex;gap:30px;font-size:.92rem;color:var(--text-dim);}
+.nav-links a{position:relative;transition:color .25s;padding:4px 0;}
+.nav-links a:hover{color:var(--text);}
+.nav-links a::after{content:'';position:absolute;bottom:-2px;left:0;width:0;height:1px;background:var(--cyan);transition:width .3s;}
+.nav-links a:hover::after{width:100%;}
+.nav-actions{display:flex;align-items:center;gap:14px;}
+.icon-btn{width:38px;height:38px;border-radius:50%;background:var(--glass);border:1px solid var(--glass-border);display:flex;align-items:center;justify-content:center;color:var(--text-dim);transition:all .3s;}
+.icon-btn:hover{color:var(--cyan);border-color:var(--cyan);box-shadow:0 0 14px rgba(45,226,255,.3);}
+.nav-toggle{display:none;flex-direction:column;gap:5px;background:none;width:30px;}
+.nav-toggle span{height:2px;background:var(--text);border-radius:2px;transition:all .3s;}
+
+/* ============ BUTTONS ============ */
+.btn{
+  display:inline-flex;align-items:center;gap:10px;
+  padding:14px 30px;border-radius:100px;font-weight:600;font-size:.95rem;
+  transition:all .35s cubic-bezier(.2,.8,.3,1);white-space:nowrap;
+}
+.btn-primary{
+  background:linear-gradient(100deg,var(--cyan),var(--blue));color:#001018;
+  box-shadow:0 8px 30px -6px rgba(45,226,255,.55);
+}
+.btn-primary:hover{transform:translateY(-3px);box-shadow:0 14px 40px -6px rgba(45,226,255,.7);}
+.btn-ghost{
+  background:transparent;border:1px solid var(--glass-border);color:var(--text);
+}
+.btn-ghost:hover{border-color:var(--cyan);color:var(--cyan);background:rgba(45,226,255,.06);}
+.btn-row{display:flex;gap:16px;flex-wrap:wrap;}
+
+/* ============ HERO ============ */
+.hero{
+  min-height:100vh;display:flex;align-items:center;position:relative;
+  padding-top:140px;padding-bottom:80px;overflow:hidden;
+}
+#hero-canvas{position:absolute;inset:0;z-index:0;opacity:.65;}
+.hero-vignette{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%, transparent 0%, var(--void) 78%);z-index:1;pointer-events:none;}
+.hero-inner{position:relative;z-index:2;display:grid;grid-template-columns:1.1fr .9fr;gap:60px;align-items:center;}
+.hero h1{font-size:clamp(2.4rem,5.4vw,4.3rem);line-height:1.08;margin-bottom:24px;font-weight:900;}
+.hero p.sub{font-size:1.2rem;color:var(--text-dim);max-width:560px;margin-bottom:38px;}
+.hero-stats{display:flex;gap:36px;margin-top:48px;flex-wrap:wrap;}
+.hero-stat b{display:block;font-family:var(--disp);font-size:1.9rem;color:var(--cyan);text-shadow:0 0 18px rgba(45,226,255,.4);}
+.hero-stat span{font-size:.8rem;color:var(--text-faint);letter-spacing:.05em;}
+
+.hero-visual{position:relative;height:480px;}
+.dash-mock{
+  position:absolute;inset:0;
+  padding:22px;display:flex;flex-direction:column;gap:14px;
+}
+.dash-mock-top{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:.72rem;color:var(--text-faint);}
+.status-pill{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:100px;background:rgba(61,255,176,.1);border:1px solid rgba(61,255,176,.35);color:var(--safe);font-size:.75rem;}
+.status-pill i{width:7px;height:7px;border-radius:50%;background:var(--safe);box-shadow:0 0 8px var(--safe);animation:pulse-dot 1.6s ease-in-out infinite;}
+@keyframes pulse-dot{0%,100%{opacity:1;}50%{opacity:.35;}}
+.face-frame{
+  flex:1;border:1px dashed rgba(45,226,255,.35);border-radius:14px;position:relative;
+  background:radial-gradient(circle at 50% 42%, rgba(45,226,255,.09), transparent 60%);
+  overflow:hidden;
+}
+.scan-line{position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);box-shadow:0 0 16px var(--cyan);animation:scan 2.6s ease-in-out infinite;}
+@keyframes scan{0%{top:6%;}50%{top:92%;}100%{top:6%;}}
+.landmark{position:absolute;width:5px;height:5px;border-radius:50%;background:var(--cyan);box-shadow:0 0 6px var(--cyan);}
+.dash-mock-bottom{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.mini-metric{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center;}
+.mini-metric b{font-family:var(--mono);font-size:1.15rem;color:var(--cyan);display:block;}
+.mini-metric span{font-size:.68rem;color:var(--text-faint);text-transform:uppercase;letter-spacing:.05em;}
+.floating-badge{
+  position:absolute;padding:10px 16px;border-radius:12px;font-size:.78rem;font-family:var(--mono);
+  display:flex;align-items:center;gap:8px;animation:float 5s ease-in-out infinite;
+}
+.floating-badge svg{width:16px;height:16px;color:var(--cyan);}
+.fb1{top:-14px;right:20px;animation-delay:.2s;}
+.fb2{bottom:60px;left:-24px;animation-delay:1.4s;}
+@keyframes float{0%,100%{transform:translateY(0);}50%{transform:translateY(-12px);}}
+
+/* ============ MARQUEE ============ */
+.marquee{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:22px 0;overflow:hidden;position:relative;}
+.marquee-track{display:flex;gap:60px;width:max-content;animation:marquee 26s linear infinite;}
+@keyframes marquee{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+.marquee-item{display:flex;align-items:center;gap:10px;color:var(--text-faint);font-family:var(--mono);font-size:.85rem;letter-spacing:.06em;white-space:nowrap;}
+.marquee-item b{color:var(--cyan);}
+
+/* ============ ABOUT ============ */
+.about-grid{display:grid;grid-template-columns:.9fr 1.1fr;gap:70px;align-items:center;}
+.about-points{display:flex;flex-direction:column;gap:22px;margin-top:10px;}
+.about-point{display:flex;gap:16px;padding:18px;border-radius:14px;transition:background .3s;}
+.about-point:hover{background:rgba(45,226,255,.04);}
+.about-point .num{font-family:var(--disp);font-size:1.3rem;color:var(--cyan);opacity:.6;min-width:38px;}
+.about-point h4{font-size:1.05rem;margin-bottom:6px;font-weight:600;}
+.about-point p{color:var(--text-dim);font-size:.95rem;}
+.about-visual{position:relative;aspect-ratio:1/1;border-radius:24px;overflow:hidden;}
+#about-canvas{width:100%;height:100%;}
+.stat-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:50px;}
+.stat-box{padding:26px 20px;text-align:center;}
+.stat-box b{font-family:var(--disp);font-size:2.1rem;display:block;color:var(--cyan);text-shadow:0 0 20px rgba(45,226,255,.35);}
+.stat-box span{color:var(--text-faint);font-size:.82rem;}
+
+/* ============ FEATURES ============ */
+.feature-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;}
+.feature-card{
+  padding:30px 24px;position:relative;overflow:hidden;transition:transform .4s cubic-bezier(.2,.8,.3,1), border-color .4s;
+}
+.feature-card::before{
+  content:'';position:absolute;inset:-1px;border-radius:inherit;padding:1px;
+  background:linear-gradient(140deg,rgba(45,226,255,.5),transparent 40%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;opacity:0;transition:opacity .4s;
+}
+.feature-card:hover{transform:translateY(-8px);}
+.feature-card:hover::before{opacity:1;}
+.feature-icon{width:54px;height:54px;border-radius:14px;background:rgba(45,226,255,.08);border:1px solid rgba(45,226,255,.25);display:flex;align-items:center;justify-content:center;font-size:1.5rem;margin-bottom:20px;box-shadow:0 0 22px rgba(45,226,255,.12) inset;}
+.feature-card h4{font-size:1.08rem;margin-bottom:8px;font-weight:600;}
+.feature-card p{color:var(--text-dim);font-size:.9rem;}
+
+/* ============ WORKFLOW ============ */
+.workflow{display:flex;align-items:flex-start;justify-content:space-between;position:relative;gap:8px;flex-wrap:wrap;}
+.workflow::before{
+  content:'';position:absolute;top:34px;left:5%;right:5%;height:1px;
+  background:repeating-linear-gradient(90deg,var(--cyan) 0 8px, transparent 8px 16px);opacity:.35;
+}
+.wf-step{flex:1;min-width:120px;text-align:center;position:relative;z-index:1;}
+.wf-icon{width:68px;height:68px;border-radius:50%;margin:0 auto 16px;background:var(--panel);border:1px solid var(--glass-border);display:flex;align-items:center;justify-content:center;font-size:1.6rem;position:relative;transition:all .4s;}
+.wf-step:hover .wf-icon{border-color:var(--cyan);box-shadow:0 0 26px rgba(45,226,255,.4);transform:scale(1.08);}
+.wf-icon::after{content:attr(data-n);position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;background:var(--cyan);color:#00131a;font-family:var(--mono);font-size:.65rem;display:flex;align-items:center;justify-content:center;font-weight:700;}
+.wf-step h5{font-size:.88rem;font-weight:600;margin-bottom:4px;}
+.wf-step span{font-size:.72rem;color:var(--text-faint);}
+.wf-arrow{align-self:center;color:var(--cyan);opacity:.5;font-size:1.2rem;margin-top:20px;}
+
+/* ============ TECH ============ */
+.tech-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;}
+.tech-card{padding:26px 18px;text-align:center;transition:all .35s;}
+.tech-card:hover{transform:translateY(-6px);border-color:var(--cyan);}
+.tech-glyph{width:44px;height:44px;margin:0 auto 14px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;font-size:.85rem;background:linear-gradient(135deg,rgba(45,226,255,.18),rgba(59,109,255,.05));color:var(--cyan);}
+.tech-card h5{font-size:.92rem;font-weight:600;}
+.tech-card span{font-size:.72rem;color:var(--text-faint);}
+
+/* ============ DASHBOARD ============ */
+.dashboard-panel{padding:34px;}
+.dash-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:26px;}
+.cam-box{border-radius:14px;overflow:hidden;position:relative;background:#000;aspect-ratio:16/10;border:1px solid var(--line);}
+.cam-box video, .cam-box canvas{width:100%;height:100%;object-fit:cover;}
+.cam-overlay{position:absolute;inset:0;pointer-events:none;}
+.cam-hud{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;font-family:var(--mono);font-size:.68rem;color:var(--cyan);}
+.cam-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--text-faint);background:radial-gradient(circle at 50% 40%,rgba(45,226,255,.06),transparent 65%);}
+.cam-placeholder .ring{width:70px;height:70px;border-radius:50%;border:1px dashed rgba(45,226,255,.4);display:flex;align-items:center;justify-content:center;font-size:1.6rem;}
+.metrics-col{display:flex;flex-direction:column;gap:16px;}
+.metric-row{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:12px;background:rgba(255,255,255,.02);border:1px solid var(--line);}
+.metric-row .label{font-size:.85rem;color:var(--text-dim);display:flex;align-items:center;gap:8px;}
+.metric-row .val{font-family:var(--mono);font-weight:700;color:var(--text);font-size:1.05rem;}
+.gauge-row{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:26px;}
+.gauge-box{text-align:center;}
+.gauge-box svg{width:110px;height:110px;}
+.gauge-box .g-val{font-family:var(--disp);font-size:1.3rem;margin-top:-72px;color:var(--text);}
+.gauge-box .g-label{font-size:.75rem;color:var(--text-faint);margin-top:52px;text-transform:uppercase;letter-spacing:.05em;}
+.graph-box{margin-top:22px;padding:18px 20px 8px;}
+.graph-box h5{font-size:.85rem;color:var(--text-dim);margin-bottom:10px;font-weight:500;}
+#ear-graph{width:100%;height:90px;}
+.alert-banner{margin-top:18px;padding:14px 18px;border-radius:12px;display:flex;align-items:center;gap:12px;font-size:.88rem;border:1px solid var(--line);color:var(--text-dim);}
+.alert-banner.safe{border-color:rgba(61,255,176,.3);background:rgba(61,255,176,.05);color:var(--safe);}
+.dash-actions{display:flex;gap:14px;margin-top:24px;flex-wrap:wrap;}
+
+/* Toast */
+#drowsy-toast{
+  position:fixed;bottom:28px;right:28px;z-index:4000;max-width:340px;padding:18px 20px;
+  border-radius:16px;border:1px solid rgba(255,59,92,.4);background:rgba(30,6,14,.85);
+  backdrop-filter:blur(16px);display:flex;gap:14px;align-items:flex-start;
+  transform:translateX(420px);opacity:0;transition:transform .5s cubic-bezier(.2,.8,.3,1), opacity .5s;
+  box-shadow:0 20px 60px -10px rgba(255,59,92,.4);
+}
+#drowsy-toast.show{transform:translateX(0);opacity:1;}
+#drowsy-toast .ico{width:38px;height:38px;border-radius:50%;background:rgba(255,59,92,.15);display:flex;align-items:center;justify-content:center;color:var(--danger);flex-shrink:0;font-size:1.2rem;}
+#drowsy-toast h5{color:var(--danger);font-size:.92rem;margin-bottom:4px;}
+#drowsy-toast p{font-size:.8rem;color:var(--text-dim);}
+#drowsy-toast .close-x{margin-left:auto;color:var(--text-faint);background:none;font-size:1rem;}
+
+/* ============ BENEFITS ============ */
+.benefit-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;}
+.benefit-card{padding:26px 22px;display:flex;gap:16px;align-items:flex-start;}
+.benefit-card .b-ico{font-size:1.4rem;width:48px;height:48px;border-radius:12px;background:rgba(59,109,255,.1);border:1px solid rgba(59,109,255,.25);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.benefit-card h5{font-size:.98rem;margin-bottom:4px;font-weight:600;}
+.benefit-card p{font-size:.85rem;color:var(--text-faint);}
+
+/* ============ FUTURE SCOPE ============ */
+.future-list{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;}
+.future-item{display:flex;align-items:center;gap:18px;padding:20px 24px;transition:all .3s;}
+.future-item:hover{border-color:var(--cyan);background:rgba(45,226,255,.03);}
+.future-item .f-num{font-family:var(--mono);color:var(--cyan);font-size:.85rem;opacity:.7;}
+.future-item h5{font-size:1rem;font-weight:600;}
+
+/* ============ CONTACT ============ */
+.contact-grid{display:grid;grid-template-columns:1fr 1.1fr;gap:60px;}
+.contact-form{padding:36px;display:flex;flex-direction:column;gap:18px;}
+.field{display:flex;flex-direction:column;gap:8px;}
+.field label{font-size:.78rem;color:var(--text-faint);text-transform:uppercase;letter-spacing:.06em;}
+.field input,.field textarea{
+  background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:10px;
+  padding:13px 16px;color:var(--text);font-family:var(--body);font-size:.98rem;transition:border-color .3s, box-shadow .3s;
+}
+.field input:focus,.field textarea:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 3px rgba(45,226,255,.12);}
+.field textarea{resize:vertical;min-height:110px;}
+.form-status{font-size:.85rem;color:var(--safe);display:none;}
+.contact-side{display:flex;flex-direction:column;justify-content:space-between;}
+.social-row{display:flex;gap:14px;margin-top:26px;}
+.social-row a{width:44px;height:44px;border-radius:50%;background:var(--glass);border:1px solid var(--glass-border);display:flex;align-items:center;justify-content:center;transition:all .3s;}
+.social-row a:hover{border-color:var(--cyan);color:var(--cyan);transform:translateY(-4px);box-shadow:0 8px 22px -6px rgba(45,226,255,.4);}
+.contact-info-row{display:flex;gap:14px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line);}
+.contact-info-row .ico{width:40px;height:40px;border-radius:10px;background:rgba(45,226,255,.08);display:flex;align-items:center;justify-content:center;color:var(--cyan);flex-shrink:0;}
+
+/* ============ CHATBOT ============ */
+#chatbot-toggle{
+  position:fixed;bottom:26px;left:26px;z-index:3000;width:58px;height:58px;border-radius:50%;
+  background:linear-gradient(135deg,var(--cyan),var(--blue));display:flex;align-items:center;justify-content:center;
+  box-shadow:0 10px 34px -6px rgba(45,226,255,.6);font-size:1.4rem;color:#001018;transition:transform .3s;
+}
+#chatbot-toggle:hover{transform:scale(1.08);}
+#chatbot-panel{
+  position:fixed;bottom:98px;left:26px;z-index:3000;width:320px;max-height:440px;
+  display:flex;flex-direction:column;overflow:hidden;
+  transform:translateY(20px) scale(.96);opacity:0;pointer-events:none;transition:all .3s cubic-bezier(.2,.8,.3,1);
+}
+#chatbot-panel.open{transform:translateY(0) scale(1);opacity:1;pointer-events:auto;}
+.chat-head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;}
+.chat-head b{font-size:.9rem;}
+.chat-head span{font-size:.68rem;color:var(--safe);display:flex;align-items:center;gap:5px;}
+.chat-body{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;font-size:.85rem;}
+.msg{max-width:82%;padding:10px 13px;border-radius:12px;line-height:1.4;}
+.msg.bot{background:rgba(45,226,255,.08);border:1px solid rgba(45,226,255,.15);align-self:flex-start;border-bottom-left-radius:2px;}
+.msg.user{background:rgba(59,109,255,.18);align-self:flex-end;border-bottom-right-radius:2px;}
+.chat-suggestions{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 14px;}
+.chat-suggestions button{font-size:.72rem;padding:6px 10px;border-radius:100px;background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--text-dim);}
+.chat-suggestions button:hover{border-color:var(--cyan);color:var(--cyan);}
+
+/* ============ SOS ============ */
+#sos-btn{
+  position:fixed;bottom:26px;right:26px;z-index:3000;width:58px;height:58px;border-radius:50%;
+  background:rgba(255,59,92,.15);border:1px solid rgba(255,59,92,.5);color:var(--danger);font-family:var(--disp);
+  font-size:.72rem;font-weight:700;box-shadow:0 0 0 rgba(255,59,92,.5);animation:sos-pulse 2.4s ease-in-out infinite;
+}
+@keyframes sos-pulse{0%{box-shadow:0 0 0 0 rgba(255,59,92,.4);}70%{box-shadow:0 0 0 16px rgba(255,59,92,0);}100%{box-shadow:0 0 0 0 rgba(255,59,92,0);}}
+#sos-modal{position:fixed;inset:0;z-index:5000;display:none;align-items:center;justify-content:center;background:rgba(2,4,10,.7);backdrop-filter:blur(6px);}
+#sos-modal.open{display:flex;}
+.sos-box{width:340px;padding:30px;text-align:center;}
+.sos-box .ring-big{width:80px;height:80px;border-radius:50%;background:rgba(255,59,92,.12);border:1px solid rgba(255,59,92,.4);display:flex;align-items:center;justify-content:center;font-size:2rem;margin:0 auto 18px;color:var(--danger);}
+.sos-box h3{margin-bottom:8px;}
+.sos-box p{color:var(--text-dim);font-size:.88rem;margin-bottom:22px;}
+.sos-actions{display:flex;gap:12px;}
+.sos-actions button{flex:1;padding:12px;border-radius:10px;font-weight:600;font-size:.85rem;}
+.sos-cancel{background:rgba(255,255,255,.05);color:var(--text-dim);border:1px solid var(--line);}
+.sos-confirm{background:var(--danger);color:#fff;}
+
+/* ============ FOOTER ============ */
+footer{padding:60px 0 30px;border-top:1px solid var(--line);}
+.footer-top{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:40px;margin-bottom:40px;}
+.footer-cols{display:flex;gap:70px;flex-wrap:wrap;}
+.footer-col h5{font-size:.82rem;color:var(--text-faint);text-transform:uppercase;letter-spacing:.08em;margin-bottom:16px;}
+.footer-col a{display:block;font-size:.9rem;color:var(--text-dim);margin-bottom:10px;transition:color .25s;}
+.footer-col a:hover{color:var(--cyan);}
+.footer-bottom{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:24px;border-top:1px solid var(--line);font-size:.82rem;color:var(--text-faint);}
+
+/* ============ COUNTER SECTION helper ============ */
+[data-count]{font-variant-numeric:tabular-nums;}
+
+/* ============ RESPONSIVE ============ */
+@media (max-width:1000px){
+  .hero-inner{grid-template-columns:1fr;}
+  .hero-visual{height:380px;margin-top:20px;}
+  .about-grid{grid-template-columns:1fr;}
+  .about-visual{order:-1;height:280px;}
+  .feature-grid{grid-template-columns:repeat(2,1fr);}
+  .tech-grid{grid-template-columns:repeat(2,1fr);}
+  .dash-grid{grid-template-columns:1fr;}
+  .benefit-grid{grid-template-columns:repeat(2,1fr);}
+  .future-list{grid-template-columns:1fr;}
+  .contact-grid{grid-template-columns:1fr;}
+  .workflow{flex-direction:column;align-items:center;}
+  .workflow::before{display:none;}
+  .wf-step{display:flex;gap:16px;align-items:center;text-align:left;width:100%;max-width:340px;}
+  .wf-icon{margin:0;flex-shrink:0;}
+  .wf-arrow{transform:rotate(90deg);margin:0;}
+}
+@media (max-width:720px){
+  .nav-links{position:fixed;top:0;right:0;bottom:0;width:74%;max-width:300px;background:var(--panel);
+    flex-direction:column;padding:100px 30px;gap:24px;transform:translateX(100%);transition:transform .4s ease;
+    border-left:1px solid var(--line);z-index:950;}
+  .nav-links.open{transform:translateX(0);}
+  .nav-toggle{display:flex;}
+  .feature-grid,.tech-grid,.benefit-grid{grid-template-columns:1fr 1fr;}
+  section{padding:80px 0;}
+  #chatbot-panel{width:88vw;left:6vw;}
+  .stat-strip{grid-template-columns:1fr;}
+}
+@media (max-width:480px){
+  .feature-grid,.tech-grid,.benefit-grid{grid-template-columns:1fr;}
+  .hero-stats{gap:22px;}
+  .gauge-row{grid-template-columns:1fr;}
+}
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;}
+}
+</style>
+</head>
+<body>
+
+<div id="scroll-progress"></div>
+
+<div id="loader">
+  <div class="loader-ring"></div>
+  <p>Calibrating AI Vision Model…</p>
+  <div class="loader-bar"><span></span></div>
+</div>
+
+<!-- ================= NAV ================= -->
+<header id="site-header">
+  <div class="container nav-inner">
+    <a href="#home" class="brand"><span class="brand-mark"></span>DriveSafe <span class="glow-text">AI</span></a>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="#home">Home</a></li>
+      <li><a href="#about">About</a></li>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#workflow">How It Works</a></li>
+      <li><a href="#tech">Technology</a></li>
+      <li><a href="#dashboard">Dashboard</a></li>
+      <li><a href="#future">Future</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ul>
+    <div class="nav-actions">
+      <button class="icon-btn" id="themeToggle" title="Toggle theme">🌙</button>
+      <a href="#dashboard" class="btn btn-primary" style="padding:10px 20px;font-size:.85rem;">Live Demo</a>
+      <button class="nav-toggle" id="navToggle" aria-label="Menu"><span></span><span></span><span></span></button>
+    </div>
+  </div>
+</header>
+
+<!-- ================= HERO ================= -->
+<section class="hero" id="home">
+  <canvas id="hero-canvas"></canvas>
+  <div class="hero-vignette"></div>
+  <div class="container hero-inner">
+    <div>
+      <div class="eyebrow">Computer Vision · Real-Time AI</div>
+      <h1>AI-Powered <span class="glow-text">Driver Drowsiness</span> Detection</h1>
+      <p class="sub">Prevent road accidents by detecting driver fatigue in real time using Artificial Intelligence and Computer Vision.</p>
+      <div class="btn-row">
+        <a href="#dashboard" class="btn btn-primary">▶ Try Live Demo</a>
+        <a href="#about" class="btn btn-ghost">Learn More</a>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat"><b><span data-count="94">0</span>%</b><span>Detection Accuracy</span></div>
+        <div class="hero-stat"><b><span data-count="120">0</span>ms</b><span>Response Latency</span></div>
+        <div class="hero-stat"><b><span data-count="1200000">0</span>+</b><span>Lives at Risk / Yr</span></div>
+      </div>
+    </div>
+    <div class="hero-visual glass">
+      <div class="dash-mock">
+        <div class="dash-mock-top">
+          <span>CAM_01 // LIVE_FEED</span>
+          <span class="status-pill"><i></i> DRIVER ALERT</span>
+        </div>
+        <div class="face-frame">
+          <div class="scan-line"></div>
+          <div class="landmark" style="top:38%;left:38%;"></div>
+          <div class="landmark" style="top:38%;left:58%;"></div>
+          <div class="landmark" style="top:52%;left:48%;"></div>
+          <div class="landmark" style="top:64%;left:40%;"></div>
+          <div class="landmark" style="top:64%;left:58%;"></div>
+          <div class="floating-badge glass fb1"><span>👁️</span> EAR 0.31</div>
+          <div class="floating-badge glass fb2"><span>🧠</span> AI Conf 97%</div>
+        </div>
+        <div class="dash-mock-bottom">
+          <div class="mini-metric"><b>0</b><span>Blinks</span></div>
+          <div class="mini-metric"><b>0</b><span>Yawns</span></div>
+          <div class="mini-metric"><b>Low</b><span>Fatigue</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="marquee">
+  <div class="marquee-track" id="marqueeTrack">
+    <div class="marquee-item"><b>01</b> Eye Blink Detection</div>
+    <div class="marquee-item"><b>02</b> Yawning Detection</div>
+    <div class="marquee-item"><b>03</b> Facial Landmark Tracking</div>
+    <div class="marquee-item"><b>04</b> Real-Time Monitoring</div>
+    <div class="marquee-item"><b>05</b> Instant Audio Alerts</div>
+    <div class="marquee-item"><b>06</b> Fatigue Scoring</div>
+  </div>
+</div>
+
+<!-- ================= ABOUT ================= -->
+<section id="about">
+  <div class="container">
+    <div class="about-grid">
+      <div class="reveal">
+        <div class="eyebrow">The Problem</div>
+        <h2 class="section-title">Fatigue is a <span class="glow-text">silent</span> killer on the road</h2>
+        <p class="section-sub">Driver drowsiness contributes to a significant share of road accidents worldwide, yet most vehicles have no way to detect it before it's too late.</p>
+        <div class="stat-strip">
+          <div class="stat-box glass"><b><span data-count="328000">0</span>+</b><span>Fatigue-related crashes / yr</span></div>
+          <div class="stat-box glass"><b><span data-count="91">0</span>%</b><span>Preventable with early warning</span></div>
+          <div class="stat-box glass"><b><span data-count="3">0</span>×</b><span>Cheaper than OEM systems</span></div>
+        </div>
+      </div>
+      <div class="reveal">
+        <div class="about-points">
+          <div class="about-point glass">
+            <span class="num">01</span>
+            <div><h4>Thousands of accidents every year</h4><p>Driver fatigue is one of the leading, and most underreported, causes of highway accidents globally.</p></div>
+          </div>
+          <div class="about-point glass">
+            <span class="num">02</span>
+            <div><h4>Existing systems are out of reach</h4><p>Factory-fitted drowsiness monitors are expensive and limited to premium vehicles, leaving most drivers unprotected.</p></div>
+          </div>
+          <div class="about-point glass">
+            <span class="num">03</span>
+            <div><h4>AI can watch, so drivers don't have to</h4><p>A single camera and a trained model can continuously read eye closure, yawning, and head posture in real time.</p></div>
+          </div>
+          <div class="about-point glass">
+            <span class="num">04</span>
+            <div><h4>Our goal: catch fatigue early</h4><p>DriveSafe AI is built to flag the earliest signs of drowsiness, before it becomes a life-threatening moment.</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FEATURES ================= -->
+<section id="features" style="background:linear-gradient(180deg,transparent,rgba(45,226,255,.03),transparent);">
+  <div class="container">
+    <div class="reveal">
+      <div class="eyebrow">Core Capabilities</div>
+      <h2 class="section-title">Everything the model watches for</h2>
+      <p class="section-sub">Eight AI-driven signals combine into a single, reliable fatigue read — running continuously in the background.</p>
+    </div>
+    <div class="feature-grid" id="featureGrid">
+      <div class="feature-card glass reveal"><div class="feature-icon">👁️</div><h4>Eye Blink Detection</h4><p>Tracks Eye Aspect Ratio (EAR) frame by frame to catch prolonged eye closure.</p></div>
+      <div class="feature-card glass reveal"><div class="feature-icon">😴</div><h4>Yawning Detection</h4><p>Measures mouth aspect ratio to flag repeated or extended yawns.</p></div>
+      <div class="feature-card glass reveal"><div class="feature-icon">😊</div><h4>Facial Landmark Tracking</h4><p>468-point facial mesh tracks eyes, mouth, and head pose in real time.</p></div>
+      <div class="feature-card glass reveal"><div class="feature-icon">🎥</div><h4>Real-Time Camera Monitoring</h4><p>Runs continuously at 30fps on a standard dashboard-mounted webcam.</p></div>
+      <div class="feature-card glass reveal"><div class="feature-icon">🚨</div><h4>Instant Audio Alert</h4><p>Fires an audible alarm the moment drowsiness thresholds are crossed.</p></div>
+      <div class="feature-card glass reveal"><div class="feature-icon">📊</div><h4>Driver Fatigue Score</h4><p>Combines blink rate, yawns, and posture into one live fatigue score.</p></div>
+      <div class="feature-card glass reveal"><div class="feature-icon">🌙</div><h4>Low-Light Detection</h4><p>Infrared-aware model keeps working on night drives and dim cabins.</p></div>
+      <div class="feature-card glass reveal"><div class="feature-icon">☁️</div><h4>Cloud Data Storage</h4><p>Securely logs trip-level fatigue trends for fleet review later.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= WORKFLOW ================= -->
+<section id="workflow">
+  <div class="container">
+    <div class="reveal">
+      <div class="eyebrow">Pipeline</div>
+      <h2 class="section-title">How the detection pipeline works</h2>
+      <p class="section-sub">A single frame passes through seven stages before a driver ever sees an alert — all in well under a fifth of a second.</p>
+    </div>
+    <div class="workflow reveal">
+      <div class="wf-step"><div class="wf-icon" data-n="1">🎥</div><h5>Camera</h5><span>Captures live frame</span></div>
+      <div class="wf-step"><div class="wf-icon" data-n="2">🧩</div><h5>Face Detection</h5><span>Locates driver's face</span></div>
+      <div class="wf-step"><div class="wf-icon" data-n="3">👁️</div><h5>Eye Detection</h5><span>Isolates eye region</span></div>
+      <div class="wf-step"><div class="wf-icon" data-n="4">🧠</div><h5>AI Model</h5><span>CNN scores fatigue</span></div>
+      <div class="wf-step"><div class="wf-icon" data-n="5">📈</div><h5>Prediction</h5><span>Drowsiness probability</span></div>
+      <div class="wf-step"><div class="wf-icon" data-n="6">🚨</div><h5>Alert System</h5><span>Sound + notification</span></div>
+      <div class="wf-step"><div class="wf-icon" data-n="7">✅</div><h5>Driver Safe</h5><span>Attention restored</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TECH ================= -->
+<section id="tech" style="background:linear-gradient(180deg,transparent,rgba(45,226,255,.03),transparent);">
+  <div class="container">
+    <div class="reveal">
+      <div class="eyebrow">Under The Hood</div>
+      <h2 class="section-title">AI technologies used</h2>
+      <p class="section-sub">A lean, proven stack — chosen for accuracy on a live video feed and easy deployment on modest hardware.</p>
+    </div>
+    <div class="tech-grid reveal">
+      <div class="tech-card glass"><div class="tech-glyph">PY</div><h5>Python</h5><span>Core logic</span></div>
+      <div class="tech-card glass"><div class="tech-glyph">CV</div><h5>OpenCV</h5><span>Image processing</span></div>
+      <div class="tech-card glass"><div class="tech-glyph">MP</div><h5>MediaPipe</h5><span>Facial landmarks</span></div>
+      <div class="tech-card glass"><div class="tech-glyph">TF</div><h5>TensorFlow</h5><span>Model training</span></div>
+      <div class="tech-card glass"><div class="tech-glyph">CNN</div><h5>CNN Model</h5><span>Drowsiness classifier</span></div>
+      <div class="tech-card glass"><div class="tech-glyph">API</div><h5>Flask API</h5><span>Serving layer</span></div>
+      <div class="tech-card glass"><div class="tech-glyph">JS</div><h5>JavaScript</h5><span>Dashboard logic</span></div>
+      <div class="tech-card glass"><div class="tech-glyph">UI</div><h5>HTML / CSS</h5><span>Interface</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DASHBOARD ================= -->
+<section id="dashboard">
+  <div class="container">
+    <div class="reveal">
+      <div class="eyebrow">Live Preview</div>
+      <h2 class="section-title">Driver monitoring dashboard</h2>
+      <p class="section-sub">A simulated live feed of the metrics DriveSafe AI tracks on every trip. Enable your camera to see the frame overlay (nothing is recorded or uploaded).</p>
+    </div>
+    <div class="dashboard-panel glass reveal">
+      <div class="dash-grid">
+        <div>
+          <div class="cam-box" id="camBox">
+            <video id="camVideo" autoplay muted playsinline style="display:none;"></video>
+            <canvas id="camOverlay" class="cam-overlay"></canvas>
+            <div class="cam-hud"><span id="camHudLeft">CAM_01 · OFFLINE</span><span id="camHudRight">--:--:--</span></div>
+            <div class="cam-placeholder" id="camPlaceholder">
+              <div class="ring">🎥</div>
+              <span>No camera feed active</span>
+              <button class="btn btn-ghost" id="enableCamBtn" style="padding:10px 22px;font-size:.8rem;">Enable Camera</button>
+            </div>
+          </div>
+          <div class="graph-box glass">
+            <h5>Eye Aspect Ratio — last 60s</h5>
+            <canvas id="ear-graph"></canvas>
+          </div>
+          <div class="alert-banner safe" id="alertBanner">✅ Driver status normal — no drowsiness signs detected</div>
+          <div class="dash-actions">
+            <button class="btn btn-primary" id="simulateBtn">⚡ Simulate Drowsiness Event</button>
+            <button class="btn btn-ghost" id="voiceBtn">🔊 Test Voice Alert</button>
+          </div>
+        </div>
+        <div class="metrics-col">
+          <div class="metric-row"><span class="label">😐 Driver Status</span><span class="val" id="statusVal">Alert</span></div>
+          <div class="metric-row"><span class="label">👁️ Eye Aspect Ratio</span><span class="val" id="earVal">0.31</span></div>
+          <div class="metric-row"><span class="label">😑 Blink Counter</span><span class="val" id="blinkVal">0</span></div>
+          <div class="metric-row"><span class="label">😮 Yawn Counter</span><span class="val" id="yawnVal">0</span></div>
+          <div class="metric-row"><span class="label">🚨 Alert Status</span><span class="val" id="alertVal">None</span></div>
+
+          <div class="gauge-row">
+            <div class="gauge-box">
+              <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="10"/><circle id="gaugeFatigue" cx="60" cy="60" r="50" fill="none" stroke="#3dffb0" stroke-width="10" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="270" transform="rotate(-90 60 60)"/></svg>
+              <div class="g-val" id="gaugeFatigueVal">14%</div>
+              <div class="g-label">Fatigue Level</div>
+            </div>
+            <div class="gauge-box">
+              <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="10"/><circle id="gaugeConf" cx="60" cy="60" r="50" fill="none" stroke="#2de2ff" stroke-width="10" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="30" transform="rotate(-90 60 60)"/></svg>
+              <div class="g-val" id="gaugeConfVal">97%</div>
+              <div class="g-label">AI Confidence</div>
+            </div>
+            <div class="gauge-box">
+              <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="10"/><circle id="gaugeAtt" cx="60" cy="60" r="50" fill="none" stroke="#3b6dff" stroke-width="10" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="50" transform="rotate(-90 60 60)"/></svg>
+              <div class="g-val" id="gaugeAttVal">92%</div>
+              <div class="g-label">Attention</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= BENEFITS ================= -->
+<section id="benefits" style="background:linear-gradient(180deg,transparent,rgba(45,226,255,.03),transparent);">
+  <div class="container">
+    <div class="reveal">
+      <div class="eyebrow">Why It Matters</div>
+      <h2 class="section-title">Benefits of DriveSafe AI</h2>
+      <p class="section-sub">Built to be affordable, retrofit-friendly, and effective the moment it's installed.</p>
+    </div>
+    <div class="benefit-grid reveal">
+      <div class="benefit-card glass"><div class="b-ico">🛡️</div><div><h5>Reduces Road Accidents</h5><p>Cuts fatigue-related incidents with early intervention.</p></div></div>
+      <div class="benefit-card glass"><div class="b-ico">❤️</div><div><h5>Saves Lives</h5><p>Every second of early warning matters on the road.</p></div></div>
+      <div class="benefit-card glass"><div class="b-ico">📡</div><div><h5>Real-Time Monitoring</h5><p>Continuous tracking, not periodic checks.</p></div></div>
+      <div class="benefit-card glass"><div class="b-ico">💰</div><div><h5>Low Cost</h5><p>Works with a single standard camera.</p></div></div>
+      <div class="benefit-card glass"><div class="b-ico">🔧</div><div><h5>Easy Installation</h5><p>Retrofits to almost any vehicle in minutes.</p></div></div>
+      <div class="benefit-card glass"><div class="b-ico">🤖</div><div><h5>Smart AI Alerts</h5><p>Context-aware alerts, tuned to reduce false alarms.</p></div></div>
+      <div class="benefit-card glass"><div class="b-ico">🌗</div><div><h5>Works Day &amp; Night</h5><p>Reliable in bright daylight and low-light cabins.</p></div></div>
+      <div class="benefit-card glass"><div class="b-ico">🚚</div><div><h5>Fleet Management Ready</h5><p>Aggregated reporting across an entire fleet.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FUTURE SCOPE ================= -->
+<section id="future">
+  <div class="container">
+    <div class="reveal">
+      <div class="eyebrow">Roadmap</div>
+      <h2 class="section-title">Where DriveSafe AI is headed next</h2>
+      <p class="section-sub">The detection core is only the beginning — here's what's planned beyond the initial release.</p>
+    </div>
+    <div class="future-list reveal">
+      <div class="future-item glass"><span class="f-num">→</span><h5>IoT Integration</h5></div>
+      <div class="future-item glass"><span class="f-num">→</span><h5>Vehicle Control System Link</h5></div>
+      <div class="future-item glass"><span class="f-num">→</span><h5>GPS Emergency Alerts</h5></div>
+      <div class="future-item glass"><span class="f-num">→</span><h5>Smart Wearables Support</h5></div>
+      <div class="future-item glass"><span class="f-num">→</span><h5>Mobile App Integration</h5></div>
+      <div class="future-item glass"><span class="f-num">→</span><h5>Cloud Analytics Dashboard</h5></div>
+      <div class="future-item glass"><span class="f-num">→</span><h5>Driver Performance Reports</h5></div>
+      <div class="future-item glass"><span class="f-num">→</span><h5>Multi-language Voice Alerts</h5></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CONTACT ================= -->
+<section id="contact" style="background:linear-gradient(180deg,transparent,rgba(45,226,255,.03),transparent);">
+  <div class="container">
+    <div class="reveal">
+      <div class="eyebrow">Get In Touch</div>
+      <h2 class="section-title">Let's talk road safety</h2>
+      <p class="section-sub">Questions, pilot programs, or fleet partnerships — send a message and the team will follow up.</p>
+    </div>
+    <div class="contact-grid reveal">
+      <form class="contact-form glass" id="contactForm">
+        <div class="field"><label>Name</label><input type="text" placeholder="Your full name" required></div>
+        <div class="field"><label>Email</label><input type="email" placeholder="you@example.com" required></div>
+        <div class="field"><label>Message</label><textarea placeholder="Tell us about your fleet, vehicle, or question..." required></textarea></div>
+        <button type="submit" class="btn btn-primary" style="justify-content:center;">Send Message</button>
+        <p class="form-status" id="formStatus">✅ Message sent — the team will reply within 24 hours.</p>
+      </form>
+      <div class="contact-side">
+        <div>
+          <div class="contact-info-row"><div class="ico">✉️</div><div><b>Email</b><div style="color:var(--text-dim);font-size:.9rem;">team@drivesafe.ai</div></div></div>
+          <div class="contact-info-row"><div class="ico">📍</div><div><b>Studio</b><div style="color:var(--text-dim);font-size:.9rem;">Remote-first, worldwide</div></div></div>
+          <div class="contact-info-row"><div class="ico">🕒</div><div><b>Response Time</b><div style="color:var(--text-dim);font-size:.9rem;">Within 24 hours</div></div></div>
+        </div>
+        <div>
+          <span style="font-size:.78rem;color:var(--text-faint);text-transform:uppercase;letter-spacing:.08em;">Follow the project</span>
+          <div class="social-row">
+            <a href="#" title="Twitter / X">𝕏</a>
+            <a href="#" title="LinkedIn">in</a>
+            <a href="#" title="GitHub">GH</a>
+            <a href="#" title="YouTube">▶</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FOOTER ================= -->
+<footer>
+  <div class="container">
+    <div class="footer-top">
+      <div>
+        <a href="#home" class="brand"><span class="brand-mark"></span>DriveSafe <span class="glow-text">AI</span></a>
+        <p style="color:var(--text-faint);font-size:.85rem;max-width:280px;margin-top:14px;">Real-time driver fatigue detection, powered by computer vision.</p>
+      </div>
+      <div class="footer-cols">
+        <div class="footer-col"><h5>Product</h5><a href="#features">Features</a><a href="#workflow">How it Works</a><a href="#dashboard">Dashboard</a></div>
+        <div class="footer-col"><h5>Project</h5><a href="#about">About</a><a href="#tech">Technology</a><a href="#future">Roadmap</a></div>
+        <div class="footer-col"><h5>Contact</h5><a href="#contact">Contact Us</a><a href="#">Privacy</a></div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>DriveSafe AI © 2026 | Powered by Artificial Intelligence &amp; Computer Vision</span>
+      <span>Built for safer roads everywhere</span>
+    </div>
+  </div>
+</footer>
+
+<!-- ================= FLOATING WIDGETS ================= -->
+<button id="chatbot-toggle" title="Road safety assistant">💬</button>
+<div id="chatbot-panel" class="glass">
+  <div class="chat-head"><span style="font-size:1.2rem;">🤖</span><div><b>SafetyBot</b><br><span>● Online</span></div></div>
+  <div class="chat-body" id="chatBody">
+    <div class="msg bot">Hi! I'm SafetyBot. Ask me about drowsy driving, or how DriveSafe AI works.</div>
+  </div>
+  <div class="chat-suggestions">
+    <button data-q="signs">Signs of drowsy driving</button>
+    <button data-q="works">How does detection work?</button>
+    <button data-q="tips">Road safety tips</button>
+  </div>
+</div>
+
+<button id="sos-btn">SOS</button>
+<div id="sos-modal">
+  <div class="sos-box glass">
+    <div class="ring-big">🚨</div>
+    <h3>Emergency SOS</h3>
+    <p>This will simulate alerting emergency contacts and sharing your location. No real call will be placed in this demo.</p>
+    <div class="sos-actions">
+      <button class="sos-cancel" id="sosCancel">Cancel</button>
+      <button class="sos-confirm" id="sosConfirm">Send Alert</button>
+    </div>
+  </div>
+</div>
+
+<div id="drowsy-toast">
+  <div class="ico">⚠️</div>
+  <div><h5>Drowsiness Detected</h5><p>Eye closure exceeded 1.8s. Audio alert triggered — please pull over safely.</p></div>
+  <button class="close-x" id="toastClose">✕</button>
+</div>
+
+<script>
+/* ================= LOADER ================= */
+window.addEventListener('load', ()=>{
+  setTimeout(()=>document.getElementById('loader').classList.add('hidden'), 900);
+});
+
+/* ================= SCROLL PROGRESS + HEADER ================= */
+const header = document.getElementById('site-header');
+const progressBar = document.getElementById('scroll-progress');
+window.addEventListener('scroll', ()=>{
+  const h = document.documentElement;
+  const scrolled = (h.scrollTop) / (h.scrollHeight - h.clientHeight) * 100;
+  progressBar.style.width = scrolled + '%';
+  header.classList.toggle('scrolled', h.scrollTop > 40);
+});
+
+/* ================= MOBILE NAV ================= */
+const navToggle = document.getElementById('navToggle');
+const navLinks = document.getElementById('navLinks');
+navToggle.addEventListener('click', ()=>navLinks.classList.toggle('open'));
+navLinks.querySelectorAll('a').forEach(a=>a.addEventListener('click', ()=>navLinks.classList.remove('open')));
+
+/* ================= THEME TOGGLE ================= */
+const themeToggle = document.getElementById('themeToggle');
+themeToggle.addEventListener('click', ()=>{
+  document.documentElement.classList.toggle('light');
+  themeToggle.textContent = document.documentElement.classList.contains('light') ? '☀️' : '🌙';
+});
+
+/* ================= SCROLL REVEAL ================= */
+const revealEls = document.querySelectorAll('.reveal');
+const io = new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+},{threshold:0.15});
+revealEls.forEach(el=>io.observe(el));
+
+/* ================= ANIMATED COUNTERS ================= */
+function animateCounter(el){
+  const target = parseFloat(el.getAttribute('data-count'));
+  const isBig = target > 10000;
+  let cur = 0;
+  const dur = 1800;
+  const start = performance.now();
+  function tick(now){
+    const p = Math.min((now-start)/dur, 1);
+    const eased = 1 - Math.pow(1-p, 3);
+    cur = target * eased;
+    el.textContent = isBig ? Math.floor(cur).toLocaleString() : (Number.isInteger(target) ? Math.floor(cur) : cur.toFixed(1));
+    if(p < 1) requestAnimationFrame(tick);
+    else el.textContent = isBig ? target.toLocaleString() : target;
+  }
+  requestAnimationFrame(tick);
+}
+const counterIo = new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){ animateCounter(e.target); counterIo.unobserve(e.target); }
+  });
+},{threshold:0.5});
+document.querySelectorAll('[data-count]').forEach(el=>counterIo.observe(el));
+
+/* ================= HERO NEURAL NETWORK CANVAS ================= */
+const heroCanvas = document.getElementById('hero-canvas');
+const hctx = heroCanvas.getContext('2d');
+let hW, hH, nodes=[];
+function sizeHero(){
+  hW = heroCanvas.width = heroCanvas.offsetWidth;
+  hH = heroCanvas.height = window.innerHeight;
+}
+function initNodes(){
+  nodes = [];
+  const count = window.innerWidth < 720 ? 34 : 60;
+  for(let i=0;i<count;i++){
+    nodes.push({
+      x: Math.random()*hW, y: Math.random()*hH,
+      vx:(Math.random()-.5)*.35, vy:(Math.random()-.5)*.35, r: Math.random()*1.6+0.6
+    });
+  }
+}
+function drawRoad(){
+  // simple perspective highway lines at bottom
+  const horizon = hH*0.62;
+  hctx.strokeStyle = 'rgba(45,226,255,0.08)';
+  hctx.lineWidth = 1;
+  for(let i=-6;i<=6;i++){
+    hctx.beginPath();
+    hctx.moveTo(hW/2 + i*22, horizon);
+    hctx.lineTo(hW/2 + i*180, hH);
+    hctx.stroke();
+  }
+  const t = Date.now()/1000;
+  hctx.strokeStyle = 'rgba(45,226,255,0.16)';
+  hctx.lineWidth = 3;
+  for(let i=0;i<8;i++){
+    const prog = ((t*0.35 + i/8) % 1);
+    const y = horizon + prog*prog*(hH-horizon);
+    const w = 2 + prog*10;
+    hctx.beginPath();
+    hctx.moveTo(hW/2-w, y);
+    hctx.lineTo(hW/2+w, y);
+    hctx.stroke();
+  }
+}
+function animateHero(){
+  hctx.clearRect(0,0,hW,hH);
+  drawRoad();
+  for(const n of nodes){
+    n.x += n.vx; n.y += n.vy;
+    if(n.x<0||n.x>hW) n.vx*=-1;
+    if(n.y<0||n.y>hH*0.65) n.vy*=-1;
+  }
+  for(let i=0;i<nodes.length;i++){
+    for(let j=i+1;j<nodes.length;j++){
+      const a=nodes[i], b=nodes[j];
+      const d = Math.hypot(a.x-b.x, a.y-b.y);
+      if(d<130){
+        hctx.strokeStyle = `rgba(45,226,255,${0.16*(1-d/130)})`;
+        hctx.lineWidth=1;
+        hctx.beginPath(); hctx.moveTo(a.x,a.y); hctx.lineTo(b.x,b.y); hctx.stroke();
+      }
+    }
+  }
+  for(const n of nodes){
+    hctx.beginPath();
+    hctx.fillStyle = 'rgba(45,226,255,0.85)';
+    hctx.shadowColor = '#2de2ff'; hctx.shadowBlur = 6;
+    hctx.arc(n.x,n.y,n.r,0,Math.PI*2); hctx.fill();
+    hctx.shadowBlur = 0;
+  }
+  requestAnimationFrame(animateHero);
+}
+sizeHero(); initNodes(); animateHero();
+window.addEventListener('resize', ()=>{ sizeHero(); initNodes(); });
+
+/* ================= MARQUEE DUPLICATE ================= */
+const track = document.getElementById('marqueeTrack');
+track.innerHTML += track.innerHTML;
+
+/* ================= EAR GRAPH (dashboard) ================= */
+const earCanvas = document.getElementById('ear-graph');
+const ectx = earCanvas.getContext('2d');
+let earData = Array.from({length:60}, ()=> 0.28 + Math.random()*0.08);
+function resizeEarCanvas(){
+  earCanvas.width = earCanvas.offsetWidth * devicePixelRatio;
+  earCanvas.height = earCanvas.offsetHeight * devicePixelRatio;
+}
+resizeEarCanvas();
+window.addEventListener('resize', resizeEarCanvas);
+
+function drawEarGraph(){
+  const w = earCanvas.width, h = earCanvas.height;
+  ectx.clearRect(0,0,w,h);
+  ectx.beginPath();
+  earData.forEach((v,i)=>{
+    const x = (i/(earData.length-1))*w;
+    const y = h - (v/0.45)*h;
+    if(i===0) ectx.moveTo(x,y); else ectx.lineTo(x,y);
+  });
+  ectx.strokeStyle = '#2de2ff';
+  ectx.lineWidth = 2*devicePixelRatio;
+  ectx.shadowColor='#2de2ff'; ectx.shadowBlur=8;
+  ectx.stroke();
+  ectx.shadowBlur=0;
+  // threshold line
+  const ty = h - (0.2/0.45)*h;
+  ectx.strokeStyle = 'rgba(255,59,92,0.45)';
+  ectx.setLineDash([5,5]);
+  ectx.lineWidth = 1*devicePixelRatio;
+  ectx.beginPath(); ectx.moveTo(0,ty); ectx.lineTo(w,ty); ectx.stroke();
+  ectx.setLineDash([]);
+}
+drawEarGraph();
+
+/* ================= DASHBOARD SIMULATION ================= */
+const earVal = document.getElementById('earVal');
+const blinkVal = document.getElementById('blinkVal');
+const yawnVal = document.getElementById('yawnVal');
+const statusVal = document.getElementById('statusVal');
+const alertVal = document.getElementById('alertVal');
+const alertBanner = document.getElementById('alertBanner');
+const gaugeFatigue = document.getElementById('gaugeFatigue');
+const gaugeFatigueVal = document.getElementById('gaugeFatigueVal');
+const gaugeConf = document.getElementById('gaugeConf');
+const gaugeConfVal = document.getElementById('gaugeConfVal');
+const gaugeAtt = document.getElementById('gaugeAtt');
+const gaugeAttVal = document.getElementById('gaugeAttVal');
+
+let blinkCount=0, yawnCount=0, drowsyMode=false, fatigue=14;
+const CIRC = 314;
+
+function setGauge(el, valEl, pct, suffix){
+  const offset = CIRC - (pct/100)*CIRC;
+  el.style.strokeDashoffset = offset;
+  valEl.textContent = Math.round(pct) + (suffix||'%');
+}
+
+function tick(){
+  let ear;
+  if(drowsyMode){
+    ear = Math.max(0.05, 0.15 + Math.sin(Date.now()/300)*0.05);
+    fatigue = Math.min(96, fatigue + 3);
+  } else {
+    ear = 0.27 + Math.random()*0.09;
+    fatigue = Math.max(8, fatigue - 1);
+    if(Math.random() < 0.12){ blinkCount++; blinkVal.textContent = blinkCount; }
+    if(Math.random() < 0.015){ yawnCount++; yawnVal.textContent = yawnCount; }
+  }
+  earData.push(ear); earData.shift();
+  drawEarGraph();
+  earVal.textContent = ear.toFixed(2);
+
+  setGauge(gaugeFatigue, gaugeFatigueVal, fatigue);
+  gaugeFatigue.style.stroke = fatigue > 60 ? '#ff3b5c' : (fatigue>35 ? '#ffb020' : '#3dffb0');
+  const conf = drowsyMode ? 94+Math.random()*4 : 95+Math.random()*4;
+  setGauge(gaugeConf, gaugeConfVal, conf);
+  const att = drowsyMode ? Math.max(20, 60-fatigue/2) : 88+Math.random()*8;
+  setGauge(gaugeAtt, gaugeAttVal, att);
+
+  if(fatigue > 55 && !alertBanner.classList.contains('firing')){
+    triggerDrowsyAlert();
+  } else if(fatigue <= 55){
+    statusVal.textContent='Alert'; alertVal.textContent='None';
+    alertBanner.className='alert-banner safe';
+    alertBanner.textContent='✅ Driver status normal — no drowsiness signs detected';
+  }
+}
+setInterval(tick, 700);
+
+function triggerDrowsyAlert(){
+  statusVal.textContent='Drowsy'; alertVal.textContent='ACTIVE';
+  alertBanner.className='alert-banner firing';
+  alertBanner.style.borderColor='rgba(255,59,92,.4)';
+  alertBanner.style.background='rgba(255,59,92,.08)';
+  alertBanner.style.color='#ff3b5c';
+  alertBanner.textContent='🚨 Drowsiness detected — audio alert triggered, please pull over';
+  showToast();
+  playBeep();
+}
+
+/* Simulate button */
+document.getElementById('simulateBtn').addEventListener('click', ()=>{
+  drowsyMode = true;
+  fatigue = 70;
+  setTimeout(()=>{ drowsyMode = false; }, 4500);
+});
+
+/* Toast */
+const toast = document.getElementById('drowsy-toast');
+let toastTimer;
+function showToast(){
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>toast.classList.remove('show'), 5000);
+}
+document.getElementById('toastClose').addEventListener('click', ()=>toast.classList.remove('show'));
+
+/* Voice alert simulation via Web Speech API */
+document.getElementById('voiceBtn').addEventListener('click', ()=>{
+  playBeep();
+  if('speechSynthesis' in window){
+    const u = new SpeechSynthesisUtterance('Warning. Drowsiness detected. Please pull over safely.');
+    u.rate = 0.95; u.pitch = 0.9;
+    speechSynthesis.speak(u);
+  }
+});
+function playBeep(){
+  try{
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.type='sine'; o.frequency.value=880;
+    o.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime+0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.4);
+    o.start(); o.stop(ctx.currentTime+0.42);
+  }catch(e){}
+}
+
+/* Clock in cam HUD */
+function updateClock(){
+  document.getElementById('camHudRight').textContent = new Date().toLocaleTimeString();
+}
+setInterval(updateClock, 1000); updateClock();
+
+/* ================= WEBCAM (optional advanced) ================= */
+const enableCamBtn = document.getElementById('enableCamBtn');
+const camVideo = document.getElementById('camVideo');
+const camPlaceholder = document.getElementById('camPlaceholder');
+const camHudLeft = document.getElementById('camHudLeft');
+enableCamBtn.addEventListener('click', async ()=>{
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({video:true});
+    camVideo.srcObject = stream;
+    camVideo.style.display='block';
+    camPlaceholder.style.display='none';
+    camHudLeft.textContent = 'CAM_01 · LIVE';
+  }catch(err){
+    camHudLeft.textContent = 'CAM_01 · PERMISSION DENIED';
+  }
+});
+
+/* ================= CHATBOT ================= */
+const chatToggle = document.getElementById('chatbot-toggle');
+const chatPanel = document.getElementById('chatbot-panel');
+const chatBody = document.getElementById('chatBody');
+chatToggle.addEventListener('click', ()=>chatPanel.classList.toggle('open'));
+
+const chatAnswers = {
+  signs: "Common warning signs: frequent yawning, heavy eyelids, drifting from your lane, missing exits, and trouble remembering the last few miles driven.",
+  works: "A camera watches your eyes and mouth using facial landmark tracking. A trained AI model scores fatigue from blink duration and yawn frequency, then triggers an alert before it becomes dangerous.",
+  tips: "Take a 15-minute break every 2 hours, avoid driving between 2–6am if possible, share driving on long trips, and never rely on caffeine alone to stay alert."
+};
+document.querySelectorAll('.chat-suggestions button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    addMsg(btn.textContent, 'user');
+    setTimeout(()=>addMsg(chatAnswers[btn.dataset.q], 'bot'), 500);
+  });
+});
+function addMsg(text, cls){
+  const d = document.createElement('div');
+  d.className = 'msg '+cls;
+  d.textContent = text;
+  chatBody.appendChild(d);
+  chatBody.scrollTop = chatBody.scrollHeight;
+}
+
+/* ================= SOS ================= */
+const sosBtn = document.getElementById('sos-btn');
+const sosModal = document.getElementById('sos-modal');
+sosBtn.addEventListener('click', ()=>sosModal.classList.add('open'));
+document.getElementById('sosCancel').addEventListener('click', ()=>sosModal.classList.remove('open'));
+document.getElementById('sosConfirm').addEventListener('click', ()=>{
+  sosModal.classList.remove('open');
+  addMsgToastLike();
+});
+function addMsgToastLike(){
+  toast.querySelector('h5').textContent='Emergency Alert Sent';
+  toast.querySelector('p').textContent='Simulated location shared with emergency contacts.';
+  toast.querySelector('.ico').textContent='📍';
+  showToast();
+}
+
+/* ================= CONTACT FORM ================= */
+document.getElementById('contactForm').addEventListener('submit', (e)=>{
+  e.preventDefault();
+  const status = document.getElementById('formStatus');
+  status.style.display='block';
+  e.target.reset();
+  setTimeout(()=>status.style.display='none', 4000);
+});
+</script>
+</body>
+</html>
